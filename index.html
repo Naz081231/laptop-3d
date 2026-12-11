@@ -8,7 +8,7 @@
     body { margin: 0; overflow: hidden; background: #111; font-family: Arial, sans-serif; }
     canvas { display: block; }
     #panel {
-      position: fixed; top: 20px; right: 20px; width: 300px;
+      position: fixed; top: 20px; right: 20px; width: 310px;
       background: rgba(20, 20, 30, 0.92); color: #eee;
       padding: 18px; border-radius: 12px; border: 1px solid #3a3a4a;
       line-height: 1.5;
@@ -17,16 +17,23 @@
     #panel p { margin: 6px 0; font-size: 14px; }
     #panel .etiket { color: #9aa; font-size: 12px; text-transform: uppercase; }
     #ipucu { position: fixed; bottom: 16px; left: 16px; color: #889; font-size: 13px; }
+    #ac {
+      position: fixed; bottom: 16px; left: 50%; transform: translateX(-50%);
+      background: #2a6fdb; color: #fff; border: none; border-radius: 8px;
+      padding: 12px 22px; font-size: 15px; cursor: pointer;
+    }
+    #ac:hover { background: #3b82f0; }
   </style>
 </head>
 <body>
   <div id="panel">
     <h2 id="baslik">Bir parçaya tıkla</h2>
-    <p id="gorev">Dizüstü bilgisayarın ekranına, klavyesine, dokunmatik yüzeyine ya da gövdesine tıklayarak ne işe yaradığını öğrenebilirsin.</p>
-    <p class="etiket">Özellik</p>
+    <p id="gorev">Dizüstü bilgisayarın bir parçasına tıklayarak ne işe yaradığını öğrenebilirsin. Alttaki düğmeyle kasanın içini de açabilirsin.</p>
+    <p class="etiket">Bu bilgisayardaki özelliği</p>
     <p id="ozellik">-</p>
   </div>
   <div id="ipucu">Sürükle: döndür · Tekerlek: yakınlaştır · Tıkla: parça bilgisi</div>
+  <button id="ac">Kasanın içini göster</button>
 
   <script type="importmap">
   {
@@ -41,30 +48,75 @@
     import * as THREE from 'three';
     import { OrbitControls } from 'three/addons/controls/OrbitControls.js';
 
-    // ====== PARÇA BİLGİLERİ: BURAYI KENDİ BİLGİSAYARINA GÖRE DÜZENLE ======
+    // ====== PARÇA BİLGİLERİ ======
     const PARCALAR = {
       ekran: {
         baslik: "Ekran (Monitör)",
         gorev: "Bilgisayarın ürettiği görüntüyü gösterir. Ekran kartından gelen sinyal piksellere dönüştürülür ve kullanıcıya görsel çıktı olarak sunulur.",
-        ozellik: "Boyut ve çözünürlük: (kendi bilgini yaz, örn. 15.6 inç, 1920x1080)"
+        ozellik: "Görüntü, Intel UHD Graphics 620 ve NVIDIA GeForce MX230 ekran kartlarından gelir."
       },
       klavye: {
         baslik: "Klavye",
         gorev: "Temel giriş aygıtıdır. Her tuş basıldığında klavye denetleyicisi bir tarama kodu üretir ve işlemciye iletir.",
-        ozellik: "Klavye türü: (örn. Türkçe Q, arkadan aydınlatmalı)"
+        ozellik: "Dizüstü bilgisayar klavyesi, yerleşik tip."
       },
       dokunmatik: {
         baslik: "Dokunmatik Yüzey (Touchpad)",
         gorev: "Fare görevi görür. Parmağın yüzeydeki hareketini algılar ve imleci hareket ettirir.",
-        ozellik: "(isteğe bağlı bilgi)"
+        ozellik: "Yerleşik dokunmatik yüzey, fare yerine kullanılır."
       },
       govde: {
-        baslik: "Alt Gövde",
+        baslik: "Alt Gövde (Kasa)",
         gorev: "İşlemci, RAM, depolama, batarya ve soğutma sistemi gibi iç donanımın bulunduğu kasadır. Bileşenleri korur ve ısıyı dışarı atmaya yardım eder.",
-        ozellik: "İşlemci: (kendi bilgini yaz) · RAM: (örn. 16 GB DDR4) · Depolama: (örn. 512 GB SSD)"
+        ozellik: "İçini görmek için alttaki 'Kasanın içini göster' düğmesine bas."
+      },
+      anakart: {
+        baslik: "Anakart",
+        gorev: "Tüm bileşenleri birbirine bağlayan ana devre kartıdır. İşlemci, RAM, depolama ve diğer parçalar veriyi anakart üzerindeki yollar (veri yolları) ile birbirine iletir.",
+        ozellik: "İşlemci, RAM, SSD ve HDD bu kart üzerinden haberleşir. Dizüstülerde anakart kasaya özel tasarlanır."
+      },
+      cpu: {
+        baslik: "İşlemci (CPU)",
+        gorev: "Bilgisayarın beynidir. Programların komutlarını sırayla alır (fetch), çözer (decode) ve çalıştırır (execute). Çekirdek sayısı arttıkça aynı anda daha fazla iş yapılabilir.",
+        ozellik: "Intel Core i7-8565U · 4 çekirdek · 8 mantıksal işlemci · 8 MB L3 önbellek"
+      },
+      gpu: {
+        baslik: "Ekran Kartı (GPU)",
+        gorev: "Görüntü ve grafik hesaplamalarını yapar. Oyun, video ve 3D işlerinde işlemciyi rahatlatır. Bu bilgisayarda iki GPU vardır: hafif işler için işlemcinin içindeki, ağır işler için ayrı olan.",
+        ozellik: "NVIDIA GeForce MX230 (2 GB ayrılmış bellek) ve işlemci içinde Intel UHD Graphics 620"
+      },
+      ram: {
+        baslik: "Bellek (RAM)",
+        gorev: "Çalışan programların ve verilerin geçici olarak tutulduğu hızlı belleğidir. İşlemci veriyi diskten çok daha hızlı RAM'den okur. Bilgisayar kapanınca RAM'deki veri silinir.",
+        ozellik: "16 GB DDR4 · 2400 MHz · SODIMM (dizüstü tipi, küçük form)"
+      },
+      ssd: {
+        baslik: "Katı Hal Sürücüsü (SSD)",
+        gorev: "Verileri hareketli parça olmadan flaş bellek hücrelerinde saklar. HDD'ye göre çok daha hızlı açılır ve darbelere dayanıklıdır. İşletim sistemi bu sürücüde çalışır.",
+        ozellik: "C: sürücüsü · 239 GB · SATA bağlantılı SSD · Model: HFS256G39TNH-73A0A"
+      },
+      hdd: {
+        baslik: "Sabit Disk (HDD)",
+        gorev: "Verileri dönen manyetik plakalar üzerinde saklar. SSD'den yavaştır ama aynı fiyata çok daha fazla depolama alanı sunar. Dosya ve arşiv depolamada kullanılır.",
+        ozellik: "D: sürücüsü · 932 GB · SATA bağlantılı HDD · Model: ST1000LM035-1RK172"
+      },
+      batarya: {
+        baslik: "Batarya",
+        gorev: "Dizüstü bilgisayara fişe takılı olmadan çalışma imkanı veren şarj edilebilir pildir. Kimyasal enerjiyi elektrik enerjisine çevirir ve parçalara güç verir.",
+        ozellik: "Dizüstü bilgisayarın kasasında, genellikle ön tarafa yerleştirilen büyük bir hücre paketi."
+      },
+      fan: {
+        baslik: "Soğutma Fanı",
+        gorev: "İşlemci ve ekran kartı çalışırken ısı üretir. Fan, ısı borusu ve soğutucudan gelen sıcak havayı kasanın dışına atar, böylece parçalar aşırı ısınıp yavaşlamaz.",
+        ozellik: "İşlemci ve GPU'nun yanında bulunur, ısıyı kasadan dışarı üfler."
+      },
+      wifi: {
+        baslik: "Wi-Fi Kartı",
+        gorev: "Kablosuz ağlara bağlanmayı sağlar. Radyo dalgalarıyla veri alır ve gönderir.",
+        ozellik: "Intel Wireless-AC 9462"
       }
     };
-    // ======================================================================
+    // =============================
 
     const scene = new THREE.Scene();
     scene.background = new THREE.Color(0x1a1a22);
@@ -89,6 +141,10 @@
     const laptop = new THREE.Group();
     const tiklanabilir = [];
 
+    function mat(renk, ekstra = {}) {
+      return new THREE.MeshStandardMaterial({ color: renk, ...ekstra });
+    }
+
     function parcaEkle(grup, ad, geometri, malzeme, x, y, z) {
       const mesh = new THREE.Mesh(geometri, malzeme);
       mesh.position.set(x, y, z);
@@ -100,49 +156,60 @@
       return mesh;
     }
 
-    // Alt gövde
-    parcaEkle(laptop, 'govde',
-      new THREE.BoxGeometry(4, 0.2, 3),
-      new THREE.MeshStandardMaterial({ color: 0x9aa0a6, metalness: 0.6, roughness: 0.4 }),
-      0, 0.1, 0);
+    const metal = { metalness: 0.6, roughness: 0.4 };
 
-    // Klavye
-    parcaEkle(laptop, 'klavye',
-      new THREE.BoxGeometry(3.4, 0.02, 1.4),
-      new THREE.MeshStandardMaterial({ color: 0x2b2b2b }),
-      0, 0.21, -0.2);
+    // Alt taban
+    parcaEkle(laptop, 'govde', new THREE.BoxGeometry(4, 0.08, 3), mat(0x9aa0a6, metal), 0, 0.04, 0);
 
-    // Dokunmatik yüzey
-    parcaEkle(laptop, 'dokunmatik',
-      new THREE.BoxGeometry(1.2, 0.02, 0.7),
-      new THREE.MeshStandardMaterial({ color: 0x7d838a }),
-      0, 0.21, 0.95);
+    // Üst kapak grubu (klavye bölümü): kasayı açınca gizlenir
+    const ust = new THREE.Group();
+    parcaEkle(ust, 'govde', new THREE.BoxGeometry(4, 0.12, 3), mat(0x9aa0a6, metal), 0, 0.14, 0);
+    parcaEkle(ust, 'klavye', new THREE.BoxGeometry(3.4, 0.02, 1.4), mat(0x2b2b2b), 0, 0.21, -0.2);
+    parcaEkle(ust, 'dokunmatik', new THREE.BoxGeometry(1.2, 0.02, 0.7), mat(0x7d838a), 0, 0.21, 0.95);
+    laptop.add(ust);
 
-    // Ekran grubu
+    // İç parçalar
+    parcaEkle(laptop, 'anakart', new THREE.BoxGeometry(3.6, 0.03, 1.4), mat(0x1b6b3a), 0, 0.095, -0.55);
+    parcaEkle(laptop, 'cpu',     new THREE.BoxGeometry(0.5, 0.05, 0.5), mat(0xbfc5cc, metal), -0.3, 0.135, -0.55);
+    parcaEkle(laptop, 'gpu',     new THREE.BoxGeometry(0.45, 0.04, 0.45), mat(0x2d2d2d), -1.1, 0.13, -0.5);
+    parcaEkle(laptop, 'ram',     new THREE.BoxGeometry(0.9, 0.03, 0.3), mat(0x3b6ea5), 1.25, 0.125, -0.05);
+    parcaEkle(laptop, 'ssd',     new THREE.BoxGeometry(0.8, 0.02, 0.25), mat(0x6a1b9a), -1.2, 0.12, 0.0);
+    parcaEkle(laptop, 'hdd',     new THREE.BoxGeometry(0.9, 0.08, 0.7), mat(0x8d9399, metal), 1.35, 0.12, 0.95);
+    parcaEkle(laptop, 'batarya', new THREE.BoxGeometry(2.4, 0.06, 0.9), mat(0x333a44), -0.5, 0.11, 0.95);
+    parcaEkle(laptop, 'fan',     new THREE.CylinderGeometry(0.3, 0.3, 0.05, 24), mat(0x555b63, metal), 0.5, 0.135, -0.7);
+    parcaEkle(laptop, 'wifi',    new THREE.BoxGeometry(0.3, 0.02, 0.3), mat(0xc9a227), 1.6, 0.12, -0.9);
+
+    // Ekran
     const screenGroup = new THREE.Group();
     screenGroup.position.set(0, 0.2, -1.5);
     screenGroup.rotation.x = -0.25;
-
-    // Ekran çerçevesi (tıklayınca da ekran bilgisi gelsin)
-    parcaEkle(screenGroup, 'ekran',
-      new THREE.BoxGeometry(4, 2.6, 0.1),
-      new THREE.MeshStandardMaterial({ color: 0x9aa0a6, metalness: 0.6, roughness: 0.4 }),
-      0, 1.3, 0);
-
-    // Parlak ekran yüzeyi
-    parcaEkle(screenGroup, 'ekran',
-      new THREE.PlaneGeometry(3.6, 2.2),
-      new THREE.MeshStandardMaterial({ color: 0x0b3d91, emissive: 0x0b3d91, emissiveIntensity: 0.6 }),
-      0, 1.3, 0.06);
-
+    parcaEkle(screenGroup, 'ekran', new THREE.BoxGeometry(4, 2.6, 0.1), mat(0x9aa0a6, metal), 0, 1.3, 0);
+    parcaEkle(screenGroup, 'ekran', new THREE.PlaneGeometry(3.6, 2.2),
+      new THREE.MeshStandardMaterial({ color: 0x0b3d91, emissive: 0x0b3d91, emissiveIntensity: 0.6 }), 0, 1.3, 0.06);
     laptop.add(screenGroup);
     scene.add(laptop);
+
+    // Kasayı aç / kapat
+    const dugme = document.getElementById('ac');
+    dugme.addEventListener('click', () => {
+      ust.visible = !ust.visible;
+      dugme.textContent = ust.visible ? 'Kasanın içini göster' : 'Kasayı kapat';
+      vurguyuKaldir();
+    });
 
     // Tıklama algılama
     const raycaster = new THREE.Raycaster();
     const pointer = new THREE.Vector2();
-    let secili = null;
     let baslangic = { x: 0, y: 0 };
+
+    function gorunur(m) {
+      let o = m;
+      while (o) {
+        if (!o.visible) return false;
+        o = o.parent;
+      }
+      return true;
+    }
 
     function vurguyuKaldir() {
       tiklanabilir.forEach(m => {
@@ -163,13 +230,12 @@
     });
 
     renderer.domElement.addEventListener('pointerup', e => {
-      // Sürükleme ise (döndürme) tıklama sayma
       if (Math.hypot(e.clientX - baslangic.x, e.clientY - baslangic.y) > 5) return;
 
       pointer.x = (e.clientX / window.innerWidth) * 2 - 1;
       pointer.y = -(e.clientY / window.innerHeight) * 2 + 1;
       raycaster.setFromCamera(pointer, camera);
-      const sonuc = raycaster.intersectObjects(tiklanabilir);
+      const sonuc = raycaster.intersectObjects(tiklanabilir.filter(gorunur));
 
       vurguyuKaldir();
       if (sonuc.length > 0) {

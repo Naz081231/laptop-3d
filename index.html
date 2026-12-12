@@ -28,11 +28,11 @@
 <body>
   <div id="panel">
     <h2 id="baslik">Bir parçaya tıkla</h2>
-    <p id="gorev">Dizüstü bilgisayarın bir parçasına tıklayarak ne işe yaradığını öğrenebilirsin. Alttaki düğmeyle kasanın içini de açabilirsin.</p>
+    <p id="gorev">Dizüstü bilgisayarın bir parçasına tıklayarak ne işe yaradığını öğrenebilirsin. Klavyenin sağ üstündeki güç düğmesiyle bilgisayarı açabilir, alttaki düğmeyle kasanın içini görebilirsin.</p>
     <p class="etiket">Bu bilgisayardaki özelliği</p>
     <p id="ozellik">-</p>
   </div>
-  <div id="ipucu">Sürükle: döndür · Tekerlek: yakınlaştır · Tıkla: parça bilgisi</div>
+  <div id="ipucu">Sürükle: döndür · Tekerlek: yakınlaştır · Tıkla: parça bilgisi · Güç düğmesi: bilgisayarı aç</div>
   <button id="ac">Kasanın içini göster</button>
 
   <script type="importmap">
@@ -53,7 +53,7 @@
       ekran: {
         baslik: "Ekran (Monitör)",
         gorev: "Bilgisayarın ürettiği görüntüyü gösterir. Ekran kartından gelen sinyal piksellere dönüştürülür ve kullanıcıya görsel çıktı olarak sunulur.",
-        ozellik: "Görüntü, Intel UHD Graphics 620 ve NVIDIA GeForce MX230 ekran kartlarından gelir."
+        ozellik: "Görüntü, Intel UHD Graphics 620 ve NVIDIA GeForce MX230 ekran kartlarından gelir. Bilgisayarı açınca ekranda masaüstü görünür."
       },
       klavye: {
         baslik: "Klavye",
@@ -65,10 +65,15 @@
         gorev: "Fare görevi görür. Parmağın yüzeydeki hareketini algılar ve imleci hareket ettirir.",
         ozellik: "Yerleşik dokunmatik yüzey, fare yerine kullanılır."
       },
+      guc: {
+        baslik: "Güç Düğmesi",
+        gorev: "Bilgisayarı açıp kapatır. Basılınca anakart güç alır, BIOS/UEFI donanımı kontrol eder (POST) ve ardından işletim sistemi yüklenir.",
+        ozellik: "Tıkla: bilgisayarı aç / kapat. Açılınca ekrandaki 'Bu Bilgisayar' simgesine tıkla."
+      },
       govde: {
         baslik: "Alt Gövde (Kasa)",
         gorev: "İşlemci, RAM, depolama, batarya ve soğutma sistemi gibi iç donanımın bulunduğu kasadır. Bileşenleri korur ve ısıyı dışarı atmaya yardım eder.",
-        ozellik: "İçini görmek için alttaki 'Kasanın içini göster' düğmesine bas."
+        ozellik: "Lenovo IdeaPad L340-17IWL (model kodu 81M0). İçini görmek için alttaki düğmeye bas."
       },
       anakart: {
         baslik: "Anakart",
@@ -116,6 +121,19 @@
         ozellik: "Intel Wireless-AC 9462"
       }
     };
+
+    // Ekrandaki "Bu Bilgisayar" penceresinin satırları
+    const SISTEM_BILGISI = [
+      ["Cihaz", "LENOVO IdeaPad L340-17IWL (81M0)"],
+      ["İşletim sistemi", "Windows 11 Home Single Language"],
+      ["Sürüm", "10.0.26300 (derleme 26300)"],
+      ["İşlemci", "Intel Core i7-8565U · 4 çekirdek, 8 iş parçacığı"],
+      ["RAM", "16 GB DDR4 · 2400 MHz"],
+      ["Ekran kartı", "NVIDIA GeForce MX230 + Intel UHD 620"],
+      ["Depolama", "SSD 239 GB (C:) · HDD 932 GB (D:)"],
+      ["Wi-Fi", "Intel Wireless-AC 9462"],
+      ["BIOS", "LENOVO ATCN45WW · UEFI · 17/05/2021"]
+    ];
     // =============================
 
     const scene = new THREE.Scene();
@@ -166,6 +184,13 @@
     parcaEkle(ust, 'govde', new THREE.BoxGeometry(4, 0.12, 3), mat(0x9aa0a6, metal), 0, 0.14, 0);
     parcaEkle(ust, 'klavye', new THREE.BoxGeometry(3.4, 0.02, 1.4), mat(0x2b2b2b), 0, 0.21, -0.2);
     parcaEkle(ust, 'dokunmatik', new THREE.BoxGeometry(1.2, 0.02, 0.7), mat(0x7d838a), 0, 0.21, 0.95);
+
+    // Güç düğmesi ve LED
+    parcaEkle(ust, 'guc', new THREE.CylinderGeometry(0.1, 0.1, 0.04, 24), mat(0x444a52, metal), 1.7, 0.22, -1.25);
+    const ledMat = new THREE.MeshStandardMaterial({ color: 0x113322, emissive: 0x000000 });
+    const led = new THREE.Mesh(new THREE.SphereGeometry(0.03, 12, 12), ledMat);
+    led.position.set(1.4, 0.215, -1.25);
+    ust.add(led);
     laptop.add(ust);
 
     // İç parçalar
@@ -179,15 +204,159 @@
     parcaEkle(laptop, 'fan',     new THREE.CylinderGeometry(0.3, 0.3, 0.05, 24), mat(0x555b63, metal), 0.5, 0.135, -0.7);
     parcaEkle(laptop, 'wifi',    new THREE.BoxGeometry(0.3, 0.02, 0.3), mat(0xc9a227), 1.6, 0.12, -0.9);
 
-    // Ekran
+    // ====== EKRAN (canvas ile çizilen içerik) ======
+    const W = 1024, H = 626;
+    const canvas = document.createElement('canvas');
+    canvas.width = W; canvas.height = H;
+    const ctx = canvas.getContext('2d');
+    const tex = new THREE.CanvasTexture(canvas);
+    tex.colorSpace = THREE.SRGBColorSpace;
+
+    let durum = 'kapali';          // kapali | aciliyor | masaustu
+    let pencereAcik = false;
+    let bootBaslangic = 0;
+    let sonCizim = 0;
+
+    const PENCERE = { x: 190, y: 60, w: 700, h: 420 };
+
+    function ikon(x, y, ad, tur) {
+      if (tur === 'pc') {
+        ctx.fillStyle = '#dbe9ff'; ctx.fillRect(x + 20, y, 64, 44);
+        ctx.fillStyle = '#1d6fe0'; ctx.fillRect(x + 25, y + 5, 54, 34);
+        ctx.fillStyle = '#dbe9ff'; ctx.fillRect(x + 44, y + 44, 16, 8); ctx.fillRect(x + 34, y + 52, 36, 5);
+      } else {
+        ctx.fillStyle = '#c9d3df';
+        ctx.beginPath(); ctx.moveTo(x + 28, y + 6); ctx.lineTo(x + 76, y + 6); ctx.lineTo(x + 70, y + 54); ctx.lineTo(x + 34, y + 54); ctx.closePath(); ctx.fill();
+        ctx.fillStyle = '#8fa1b5'; ctx.fillRect(x + 24, y, 56, 6);
+      }
+      ctx.fillStyle = '#fff';
+      ctx.font = '16px "Segoe UI", Arial, sans-serif';
+      ctx.textAlign = 'center'; ctx.textBaseline = 'alphabetic';
+      ctx.shadowColor = 'rgba(0,0,0,0.6)'; ctx.shadowBlur = 4;
+      ctx.fillText(ad, x + 52, y + 82);
+      ctx.shadowBlur = 0;
+    }
+
+    function masaustuCiz() {
+      const g = ctx.createLinearGradient(0, 0, W, H);
+      g.addColorStop(0, '#0a2a6b'); g.addColorStop(1, '#4aa3ff');
+      ctx.fillStyle = g; ctx.fillRect(0, 0, W, H);
+      ctx.fillStyle = 'rgba(255,255,255,0.08)';
+      ctx.beginPath(); ctx.arc(760, 260, 260, 0, Math.PI * 2); ctx.fill();
+      ctx.beginPath(); ctx.arc(860, 120, 120, 0, Math.PI * 2); ctx.fill();
+
+      ikon(40, 28, 'Bu Bilgisayar', 'pc');
+      ikon(40, 170, 'Geri Dönüşüm', 'cop');
+
+      // Görev çubuğu
+      ctx.fillStyle = 'rgba(18,22,34,0.92)'; ctx.fillRect(0, H - 56, W, 56);
+      ctx.fillStyle = '#4cc2ff';
+      const bx = W / 2 - 13, by = H - 40;
+      ctx.fillRect(bx, by, 12, 12); ctx.fillRect(bx + 14, by, 12, 12);
+      ctx.fillRect(bx, by + 14, 12, 12); ctx.fillRect(bx + 14, by + 14, 12, 12);
+      const simdi = new Date();
+      ctx.fillStyle = '#fff'; ctx.textAlign = 'right'; ctx.textBaseline = 'alphabetic';
+      ctx.font = '16px "Segoe UI", Arial, sans-serif';
+      ctx.fillText(simdi.toLocaleTimeString('tr-TR', { hour: '2-digit', minute: '2-digit' }), W - 20, H - 32);
+      ctx.fillText(simdi.toLocaleDateString('tr-TR'), W - 20, H - 12);
+
+      if (pencereAcik) {
+        const p = PENCERE;
+        ctx.fillStyle = '#f3f4f6'; ctx.fillRect(p.x, p.y, p.w, p.h);
+        ctx.fillStyle = '#1f2937'; ctx.fillRect(p.x, p.y, p.w, 40);
+        ctx.fillStyle = '#fff'; ctx.textAlign = 'left'; ctx.textBaseline = 'middle';
+        ctx.font = '18px "Segoe UI", Arial, sans-serif';
+        ctx.fillText('Bu Bilgisayar · Sistem bilgisi', p.x + 16, p.y + 20);
+        ctx.fillStyle = '#c0392b'; ctx.fillRect(p.x + p.w - 44, p.y, 44, 40);
+        ctx.fillStyle = '#fff'; ctx.textAlign = 'center';
+        ctx.fillText('X', p.x + p.w - 22, p.y + 20);
+
+        ctx.textAlign = 'left'; ctx.textBaseline = 'middle';
+        SISTEM_BILGISI.forEach((s, i) => {
+          const y = p.y + 72 + i * 38;
+          ctx.fillStyle = '#4b5563'; ctx.font = 'bold 17px "Segoe UI", Arial, sans-serif';
+          ctx.fillText(s[0], p.x + 24, y);
+          ctx.fillStyle = '#111827'; ctx.font = '17px "Segoe UI", Arial, sans-serif';
+          ctx.fillText(s[1], p.x + 190, y);
+        });
+      }
+    }
+
+    function ciz(t) {
+      ctx.clearRect(0, 0, W, H);
+      if (durum === 'kapali') {
+        ctx.fillStyle = '#0a0a0c'; ctx.fillRect(0, 0, W, H);
+      } else if (durum === 'aciliyor') {
+        ctx.fillStyle = '#000'; ctx.fillRect(0, 0, W, H);
+        if (t < 1.3) {
+          ctx.fillStyle = '#fff'; ctx.font = 'bold 96px Arial';
+          ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
+          ctx.fillText('LENOVO', W / 2, H / 2);
+        } else {
+          const s = 70, gp = 8, x0 = W / 2 - s - gp / 2, y0 = 170;
+          ctx.fillStyle = '#4cc2ff';
+          ctx.fillRect(x0, y0, s, s); ctx.fillRect(x0 + s + gp, y0, s, s);
+          ctx.fillRect(x0, y0 + s + gp, s, s); ctx.fillRect(x0 + s + gp, y0 + s + gp, s, s);
+          for (let i = 0; i < 8; i++) {
+            const ang = (i / 8) * Math.PI * 2;
+            const fark = (((i - Math.floor(t * 8)) % 8) + 8) % 8;
+            ctx.fillStyle = 'rgba(255,255,255,' + (1 - fark / 8) + ')';
+            ctx.beginPath();
+            ctx.arc(W / 2 + Math.cos(ang) * 28, 470 + Math.sin(ang) * 28, 5, 0, Math.PI * 2);
+            ctx.fill();
+          }
+        }
+      } else {
+        masaustuCiz();
+      }
+      tex.needsUpdate = true;
+      sonCizim = performance.now();
+    }
+
+    function ledGuncelle() {
+      if (durum === 'kapali') {
+        ledMat.emissive.set(0x000000);
+      } else {
+        ledMat.emissive.set(0x00ff66);
+        ledMat.emissiveIntensity = 2;
+      }
+    }
+
+    function gucDegistir() {
+      pencereAcik = false;
+      if (durum === 'kapali') {
+        durum = 'aciliyor';
+        bootBaslangic = performance.now();
+      } else {
+        durum = 'kapali';
+      }
+      ledGuncelle();
+      ciz(0);
+    }
+
+    function masaustuTikla(uv) {
+      const x = uv.x * W, y = (1 - uv.y) * H;
+      const p = PENCERE;
+      if (pencereAcik && x >= p.x + p.w - 44 && x <= p.x + p.w && y >= p.y && y <= p.y + 40) {
+        pencereAcik = false;
+      } else if (x >= 20 && x <= 150 && y >= 20 && y <= 125) {
+        pencereAcik = true;
+      }
+      ciz(0);
+    }
+
+    // Ekran grubu
     const screenGroup = new THREE.Group();
     screenGroup.position.set(0, 0.2, -1.5);
     screenGroup.rotation.x = -0.25;
     parcaEkle(screenGroup, 'ekran', new THREE.BoxGeometry(4, 2.6, 0.1), mat(0x9aa0a6, metal), 0, 1.3, 0);
-    parcaEkle(screenGroup, 'ekran', new THREE.PlaneGeometry(3.6, 2.2),
-      new THREE.MeshStandardMaterial({ color: 0x0b3d91, emissive: 0x0b3d91, emissiveIntensity: 0.6 }), 0, 1.3, 0.06);
+    const ekranMat = new THREE.MeshStandardMaterial({
+      color: 0x000000, emissive: 0xffffff, emissiveMap: tex, emissiveIntensity: 1
+    });
+    const ekranYuzey = parcaEkle(screenGroup, 'ekran', new THREE.PlaneGeometry(3.6, 2.2), ekranMat, 0, 1.3, 0.06);
     laptop.add(screenGroup);
     scene.add(laptop);
+    ciz(0);
 
     // Kasayı aç / kapat
     const dugme = document.getElementById('ac');
@@ -239,7 +408,15 @@
 
       vurguyuKaldir();
       if (sonuc.length > 0) {
-        const ad = sonuc[0].object.userData.ad;
+        const hit = sonuc[0];
+        const ad = hit.object.userData.ad;
+
+        if (hit.object === ekranYuzey && durum === 'masaustu' && hit.uv) {
+          masaustuTikla(hit.uv);
+          return;
+        }
+        if (ad === 'guc') gucDegistir();
+
         tiklanabilir.filter(m => m.userData.ad === ad).forEach(m => {
           m.material.emissive.set(0xffaa00);
           m.material.emissiveIntensity = 0.5;
@@ -256,6 +433,14 @@
 
     function animate() {
       requestAnimationFrame(animate);
+      const simdi = performance.now();
+      if (durum === 'aciliyor') {
+        const t = (simdi - bootBaslangic) / 1000;
+        if (t > 4.5) { durum = 'masaustu'; ciz(0); }
+        else ciz(t);
+      } else if (durum === 'masaustu' && simdi - sonCizim > 1000) {
+        ciz(0);
+      }
       controls.update();
       renderer.render(scene, camera);
     }

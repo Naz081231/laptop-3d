@@ -13,6 +13,12 @@ Bilgisayar Donanımı dersi projesi. Kendi dizüstü bilgisayarımın üç boyut
 - "Kasanın içini göster" düğmesiyle iç donanımın görünmesi
 - Her parça için görevi ve bu bilgisayardaki gerçek özelliği
 
+## Ekran görüntüleri
+
+![Kapalı hali](images/kapali.png)
+
+![Kasa içi](images/acik.png)
+
 ## Gösterilen parçalar
 
 | Parça | Bu bilgisayardaki model |
